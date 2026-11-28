@@ -30,6 +30,10 @@ function describe(r: RecommendationReason): React.ReactNode {
       return <>Proficient also needs a passed practical: {str(r.title)} ({str(r.kind)}, {str(r.depth)} level).</>;
     case 'prerequisite':
       return <>{str(r.module_id)} comes first: it is on the prerequisite path to {str(r.unlocks)}.</>;
+    case 'module_quiz':
+      return <>You scored {Math.round(Number(r.score))}% ({str(r.correct)} of {str(r.total)}) on this module's quiz; the pass mark is {str(r.passing_score)}%.</>;
+    case 'weak_competency':
+      return <>You answered {str(r.correct)} of {str(r.total)} questions on {str(r.competency)} ({str(r.competency_name)}) correctly.</>;
     case 'no_content':
       return <>No module or practical is tagged with {str(r.competency)} yet, so this gap has no training to recommend.</>;
     case 'quiz_score':
