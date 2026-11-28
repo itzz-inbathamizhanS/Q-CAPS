@@ -4,9 +4,12 @@
    then the risk score R of the driving finding (risk/score.py; Unknown after every scored finding), then its
    severity, then competency. Each is turned into a concrete next step (take a
    module quiz to get assessed, study a module, or do a practical) on a module whose prerequisites the learner has.
-2. Score tier (recommendation_scores.py): when no finding creates a gap, quiz-topic scores and scanner context;
+2. Assessment tier: when no finding creates a gap, the learner's own graded answers (diagnostic and module quizzes).
+   A module quiz the learner failed comes first (study that module again), then competencies whose share of correct
+   answers is below WEAK_SHARE, weakest first, each sent to the open module that teaches it.
+3. Score tier (recommendation_scores.py): when no finding creates a gap, quiz-topic scores and scanner context;
    unattempted topics are their own tier, never a stand-in score.
-3. No evidence: nothing has been assessed or scanned, so no gap can be identified.
+4. No evidence: nothing has been assessed or scanned, so no gap can be identified.
 
 Every recommendation carries `reasons`: structured factors that produced it, rendered by the UI as "Why this?".
 """
@@ -17,7 +20,7 @@ from sqlalchemy.orm import Session
 
 import models
 from activities import catalogue
-from competency import skill_matrix
+from competency import capability, skill_matrix
 from models import QuizScore, ScannerLog
 from risk import service as risk_service
 
@@ -27,6 +30,7 @@ from recommendation_scores import get_recommendation_from_scores, get_score_base
 MAX_RECOMMENDATIONS = 5
 GAP_PRIORITY = {"critical": "Critical", "high": "High", "medium": "Moderate", "unassessed": "Unassessed"}
 DEPTHS_FOR_LEVEL = {"Developing": ("Aware", "Explain"), "Proficient": ("Apply",), "Advanced": ("Analyse",)}
+WEAK_SHARE = 0.7  # below this share of correct answers a competency is treated as a weakness
 LEVEL_RANK = {"Unknown": 0, "Beginner": 1, "Developing": 2, "Proficient": 3, "Advanced": 4}
 
 
@@ -170,6 +174,103 @@ def _gap_recommendations(db: Session, user_id: int, matrix: dict) -> List[dict]:
     return list(out.values())
 
 
+def _assessment_recommendations(db: Session, user_id: int) -> List[dict]:
+    """Recommendations from the learner's own graded quiz answers, used when no finding creates a gap."""
+    attempts = db.query(models.QuizAttempt).filter(
+        models.QuizAttempt.user_id == user_id, models.QuizAttempt.status == "graded").all()
+    if not attempts:
+        return []
+    cat = _Catalogue(db)
+    diagnostic = {m for (m,) in db.query(models.QuizModule.module_id).filter(models.QuizModule.kind == "diagnostic")}
+    passed = {a.module_id for a in attempts if a.passed and a.module_id not in diagnostic}
+    out: Dict[str, dict] = {}
+
+    def add(target: str, action: str, priority: str, reasons: List[dict], competency: Optional[str] = None) -> None:
+        blocker = cat.first_unmet_prerequisite(target, passed)
+        if blocker:
+            locked = cat.modules.get(target)
+            reasons.append({"type": "prerequisite", "module_id": blocker, "unlocks": target,
+                            "unlocks_title": f"{locked.code} {locked.title}" if locked else target})
+            target, action = blocker, "learn"
+        if target in out:
+            out[target]["reasons"].extend(r for r in reasons if r not in out[target]["reasons"])
+            if competency and competency not in out[target]["competencies"]:
+                out[target]["competencies"].append(competency)
+            return
+        module = cat.modules.get(target)
+        out[target] = {
+            "module_id": target, "title": module.title if module else None, "code": module.code if module else None,
+            "action": action, "practical": None, "competencies": [competency] if competency else [],
+            "priority": priority, "scanner_risk": None,
+            "topic": module.recommendation_topic if module else None, "reasons": reasons,
+        }
+
+    # 1. Module quizzes failed on the latest attempt and never passed: review that module.
+    latest: Dict[str, models.QuizAttempt] = {}
+    for a in attempts:
+        if a.module_id in diagnostic or a.module_id not in cat.modules:
+            continue
+        prev = latest.get(a.module_id)
+        if prev is None or (a.graded_at or a.issued_at) > (prev.graded_at or prev.issued_at):
+            latest[a.module_id] = a
+    failed = sorted((a for a in latest.values() if not a.passed and a.module_id not in passed),
+                    key=lambda a: (a.score_percent or 0, cat.order[a.module_id]))
+    for a in failed:
+        score = a.score_percent or 0
+        add(a.module_id, "learn", "Critical" if score < 40 else "High", [{
+            "type": "module_quiz", "module_id": a.module_id, "score": score,
+            "correct": a.correct_answers, "total": a.total_questions, "passing_score": a.passing_score_percent,
+        }])
+
+    # 2. Weak competencies across every graded answer (diagnostic included), weakest first.
+    names = {c.code: c.name for c in db.query(models.Competency)}
+    evidence = capability.gather_evidence(db, user_id)
+    weak = []
+    for code, ev in evidence.items():
+        answers = list(ev.items.values())
+        if not answers:
+            continue
+        correct = sum(1 for _, ok, *_ in answers if ok)
+        share = correct / len(answers)
+        if share < WEAK_SHARE:
+            weak.append((share, -len(answers), code, correct, len(answers)))
+    for share, _, code, correct, total in sorted(weak):
+        teaching = cat.teaching_module(code, ("Aware", "Explain"))
+        if teaching is None:
+            continue
+        add(teaching[0], "learn", "Critical" if share < 0.4 else "High", [
+            {"type": "weak_competency", "competency": code, "competency_name": names.get(code, code),
+             "correct": correct, "total": total, "share": round(share, 2)},
+            {"type": "teaches", "module_id": teaching[0], "competency": code,
+             "items_at_depth": teaching[1], "tagged_items": teaching[2], "depths": ["Aware", "Explain"]},
+        ], code)
+    recs = list(out.values())
+    # A module quiz the learner took and failed is the most direct evidence, so it leads; then by priority and order.
+    recs.sort(key=lambda r: (not any(x["type"] == "module_quiz" for x in r["reasons"]),
+                             ["Critical", "High"].index(r["priority"]), cat.order.get(r["module_id"], (99, 0, ""))))
+    return recs[:MAX_RECOMMENDATIONS]
+
+
+def explain_assessment(rec: dict) -> str:
+    """One readable sentence for an assessment-tier recommendation."""
+    title = f"{rec['code']} {rec['title']}" if rec.get("code") else rec["module_id"]
+    quiz = next((r for r in rec["reasons"] if r["type"] == "module_quiz"), None)
+    weak = [r for r in rec["reasons"] if r["type"] == "weak_competency"]
+    prereq = next((r for r in rec["reasons"] if r["type"] == "prerequisite"), None)
+    if quiz:
+        text = (f"Recommended because you scored {round(quiz['score'])}% on the {title} quiz "
+                f"(pass mark {quiz['passing_score']}%)")
+    elif weak:
+        w = weak[0]
+        text = (f"Recommended because you answered {w['correct']} of {w['total']} questions on "
+                f"{w['competency']} ({w['competency_name']}) correctly")
+    else:
+        text = f"Recommended next: {title}"
+    if prereq and not quiz:
+        text += f"; {title} comes first because it is a prerequisite of {prereq.get('unlocks_title', prereq['unlocks'])}"
+    return text + "."
+
+
 def _next_level(level: str) -> str:
     return {"Unknown": "Developing", "Beginner": "Developing", "Developing": "Proficient"}.get(level, "Advanced")
 
@@ -214,8 +315,21 @@ def get_user_recommendation(db: Session, user_id: int, scanner_findings: list | 
             "graph_paths": [],
         }
 
+    assessed = _assessment_recommendations(db, user_id) if user else []
+    if assessed:
+        top = assessed[0]
+        return {
+            "course_id": top["module_id"], "title": top["title"], "topic": top["topic"],
+            "priority": top["priority"], "reason": explain_assessment(top),
+            "quiz_score": next((r["score"] for r in top["reasons"] if r["type"] == "module_quiz"), None),
+            "scanner_risk": None, "status": "recommendation", "engine": "assessment",
+            "reasons": top["reasons"], "recommendations": assessed + recs, "graph_paths": [],
+        }
+
     has_evidence = (
-        db.query(QuizScore.id).filter(QuizScore.user_id == user_id).first() is not None
+        db.query(models.QuizAttempt.id).filter(models.QuizAttempt.user_id == user_id,
+                                               models.QuizAttempt.status == "graded").first() is not None
+        or db.query(QuizScore.id).filter(QuizScore.user_id == user_id).first() is not None
         or db.query(ScannerLog.id).filter(ScannerLog.user_id == user_id).first() is not None
     )
     if not has_evidence:

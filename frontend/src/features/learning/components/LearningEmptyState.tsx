@@ -2,7 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, FileQuestion } from 'lucide-react';
 
-export const LearningEmptyState: React.FC = () => {
+/** No assessment yet: take the diagnostic for personalised recommendations, or choose where to start yourself. */
+export const LearningEmptyState: React.FC<{ firstModuleId?: string }> = ({ firstModuleId }) => {
   const navigate = useNavigate();
 
   return (
@@ -35,20 +36,38 @@ export const LearningEmptyState: React.FC = () => {
               Unlock Personalized Learning Recommendations
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>
-              Complete the initial Q-CAPS diagnostic assessment to identify your exact skill gaps and generate a prioritized curriculum path.
+              Take the diagnostic so Q-CAPS can find your skill gaps and order your modules. Prefer to pick your own path? Start from the first module or choose any open module below.
             </p>
           </div>
         </div>
 
-        <button
-          className="btn-module-action btn-module-action--primary"
-          style={{ padding: '9px 18px', fontSize: '13px', gap: '8px' }}
-          onClick={() => navigate('/assessment')}
-        >
-          <FileQuestion size={16} />
-          <span>Start Diagnostic Assessment</span>
-          <ArrowRight size={15} />
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flex: '1 1 100%' }}>
+          <button
+            className="btn-module-action btn-module-action--primary"
+            style={{ padding: '9px 18px', fontSize: '13px', gap: '8px' }}
+            onClick={() => navigate('/assessment')}
+          >
+            <FileQuestion size={16} />
+            <span>Start Diagnostic Assessment</span>
+            <ArrowRight size={15} />
+          </button>
+          {firstModuleId && (
+            <button
+              className="btn-module-action btn-module-action--secondary"
+              style={{ padding: '9px 18px', fontSize: '13px' }}
+              onClick={() => navigate(`/learning/${firstModuleId}`)}
+            >
+              Start from the first module
+            </button>
+          )}
+          <button
+            className="btn-module-action btn-module-action--secondary"
+            style={{ padding: '9px 18px', fontSize: '13px' }}
+            onClick={() => document.getElementById('learning-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            Choose a module myself
+          </button>
+        </div>
       </div>
     </div>
   );

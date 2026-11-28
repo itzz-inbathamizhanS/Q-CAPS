@@ -122,9 +122,9 @@ export const RecommendedLearning: React.FC<RecommendedLearningProps> = ({
                 <button
                   className="btn-module-action btn-module-action--primary"
                   style={{ width: '100%', justifyContent: 'center' }}
-                  onClick={() => navigate(`/learning/${module.id}`)}
+                  onClick={() => navigate(module.ctaPath ?? `/learning/${module.id}`)}
                 >
-                  {module.progressPercentage > 0 ? 'Continue Learning' : 'Start Module'}
+                  {module.ctaLabel ?? (module.progressPercentage > 0 ? 'Continue Learning' : 'Start Module')}
                   <ArrowRight size={14} />
                 </button>
               </div>

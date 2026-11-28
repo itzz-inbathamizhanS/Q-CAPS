@@ -11,4 +11,7 @@ export interface LearningModule extends CurriculumModule {
   priorityLevel?: PriorityLevel;
   isRecommended?: boolean;
   reasons?: RecommendationReason[]; // structured factors from the server ("Why this?")
+  /** Where the recommendation's button goes (module, its quiz, or a mission) and what it says. */
+  ctaPath?: string;
+  ctaLabel?: string;
 }
