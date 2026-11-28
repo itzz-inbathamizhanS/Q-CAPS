@@ -114,7 +114,7 @@ export interface UserRecommendation {
   quiz_score: number | null;
   scanner_risk: string | null;
   status: string;
-  engine?: 'gap' | 'score' | 'none' | null;
+  engine?: 'gap' | 'assessment' | 'score' | 'none' | null;
   reasons?: RecommendationReason[];
   recommendations?: RecommendationItem[];
   /** @deprecated always empty since T1.7 (one recommendation engine) */
