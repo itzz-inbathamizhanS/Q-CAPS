@@ -32,7 +32,9 @@ describe('Learning', () => {
     renderRoutes(routes, '/learning');
 
     const queue = (await screen.findByRole('heading', { name: /priority learning queue/i })).closest('section') as HTMLElement;
-    expect(within(queue).getByText('Study this module')).toBeInTheDocument();
+    // E4 is locked for a learner with nothing completed, so the card points at its first open prerequisite.
+    expect(within(queue).getByText(/E4 Crypto-Agility is locked until its prerequisites are complete/)).toBeInTheDocument();
+    expect(within(queue).queryByRole('heading', { name: 'Crypto-Agility' })).not.toBeInTheDocument();
     await userEvent.setup().click(within(queue).getByText('Why this?'));
     expect(within(queue).getByText(/your demonstrated level is Beginner/)).toBeInTheDocument();
     expect(within(queue).getByRole('link', { name: 'Key exchange is not post-quantum protected' })).toHaveAttribute('href', '/closure/f-9');
@@ -48,6 +50,30 @@ describe('Learning', () => {
 
     expect(await screen.findByRole('heading', { name: /unlock personalized learning recommendations/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /priority learning queue/i })).not.toBeInTheDocument();
+    // The learner can also pick a path without the diagnostic.
+    expect(screen.getByRole('button', { name: 'Start from the first module' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a module myself' })).toBeInTheDocument();
+  });
+
+  it('explains an assessment-based recommendation and sends "assess" to the module quiz', async () => {
+    signIn(7);
+    server.use(http.get(apiUrl('/users/7/recommendation'), () => HttpResponse.json({
+      ...gapRec, course_id: 'track_a_a1_computing_foundations', engine: 'assessment', reasons: [],
+      reason: 'Recommended because you scored 29% on the A1 Computing Foundations quiz (pass mark 70%).',
+      recommendations: [
+        { ...gapRec.recommendations![0], module_id: 'track_a_a1_computing_foundations', code: 'A1', action: 'learn',
+          reasons: [{ type: 'module_quiz', module_id: 'track_a_a1_computing_foundations', score: 28.57, correct: 4, total: 14, passing_score: 70 }] },
+        { ...gapRec.recommendations![0], module_id: 'track_a_a2_mathematics_foundations', code: 'A2', action: 'assess',
+          reasons: [{ type: 'weak_competency', competency: 'CRYPTO.2', competency_name: 'public-key crypto', correct: 0, total: 2, share: 0 }] },
+      ],
+    })));
+    renderRoutes(routes, '/learning');
+
+    const queue = (await screen.findByRole('heading', { name: /priority learning queue/i })).closest('section') as HTMLElement;
+    expect(within(queue).getByText(/You scored 29% on this module's quiz \(pass mark 70%\)/)).toBeInTheDocument();
+    expect(within(queue).getByText(/You answered 0 of 2 questions on public-key crypto correctly/)).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: /start module/i })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: /take module quiz/i })).toBeInTheDocument();
   });
 
   it('reports a failed request instead of showing no recommendations', async () => {

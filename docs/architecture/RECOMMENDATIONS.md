@@ -23,7 +23,18 @@ exposure-graph optimizer path were removed in T1.7.
      Diagnostics are excluded. Ties go to the module that comes first in the course.
    - **Prerequisites:** if the chosen module has a prerequisite the learner has not passed, the engine follows
      the chain and recommends the first open prerequisite instead, with a `prerequisite` reason.
-2. **Score tier (`engine: "score"`).** Used when no open finding creates a gap: quiz-topic scores plus scanner
+2. **Assessment tier (`engine: "assessment"`).** Used when no open finding creates a gap but the learner has graded
+   quiz answers (the diagnostic included). It ranks, at most five:
+   - module quizzes whose latest attempt failed and that were never passed: study that module again
+     (`module_quiz` reason, Critical below 40%, else High);
+   - competencies whose share of correct answers across all graded items is below 70% (`WEAK_SHARE`), weakest
+     first, each sent to the module that teaches it at Aware/Explain depth (`weak_competency` + `teaches`).
+
+   Failed module quizzes come first, then priority, then course order. Locked modules are replaced by their first
+   open prerequisite as in the gap tier. Before this tier existed a graded diagnostic produced "no evidence", and a
+   failed A1 quiz was reported as a "Cryptographic Agility" score because the score tier maps whole topics to one
+   of three courses.
+3. **Score tier (`engine: "score"`).** Used when neither tier above applies: quiz-topic scores plus scanner
    context (`recommendation_scores.py`). Candidates are ranked in explicit tiers:
    - attempted topics below Strong (score minus the scanner boost);
    - then unattempted topics (most scanner-flagged first);
@@ -31,7 +42,7 @@ exposure-graph optimizer path were removed in T1.7.
 
    **Unattempted topics are never given a stand-in score.** The old code ranked them as if the learner had scored
    50%.
-3. **No evidence (`engine: "none"`, `status: "no_evidence"`).** Nothing has been assessed or scanned.
+4. **No evidence (`engine: "none"`, `status: "no_evidence"`).** Nothing has been assessed or scanned.
 
 ## Response
 
@@ -40,9 +51,9 @@ describe the top recommendation. The response also has these fields:
 
 | Field | Meaning |
 |---|---|
-| `engine` | `gap`, `score` or `none` |
+| `engine` | `gap`, `assessment`, `score` or `none` |
 | `reasons` | Structured factors behind the top recommendation |
-| `recommendations` | The ranked gap-tier list, each item with `module_id`, `action`, `practical`, `competencies`, `priority` and its own `reasons` |
+| `recommendations` | The ranked gap- or assessment-tier list, each item with `module_id`, `action`, `practical`, `competencies`, `priority` and its own `reasons` |
 | `graph_paths` | Deprecated and always `[]`. It is kept so that older clients do not break. |
 
 Priority labels in the gap tier: critical → Critical, high → High, medium → Moderate, unassessed → Unassessed.
@@ -55,7 +66,9 @@ Priority labels in the gap tier: critical → Critical, high → High, medium �
 | `unassessed` | same as `gap` | The required competency has no estimate yet |
 | `teaches` | module_id, competency, items_at_depth, tagged_items, depths | Why this module was chosen |
 | `practical` | kind, id, title, depth, module_id, competency | The practical needed for Proficient |
-| `prerequisite` | module_id, unlocks | The chosen module is locked; this one comes first |
+| `module_quiz` | module_id, score, correct, total, passing_score | Assessment tier: the learner failed this module's quiz |
+| `weak_competency` | competency, competency_name, correct, total, share | Assessment tier: share of correct answers below 70% |
+| `prerequisite` | module_id, unlocks, unlocks_title (assessment tier) | The chosen module is locked; this one comes first |
 | `no_content` | competency | No module or practical is tagged with the competency |
 | `model_status` | requirement_map_version, requirement_map_status, levels_status | The draft status of the models behind the result |
 | `quiz_score` | topic, score, band | Score tier: the measured topic score |
@@ -66,6 +79,11 @@ Priority labels in the gap tier: critical → Critical, high → High, medium �
 
 The UI renders these reasons in a "Why this?" disclosure (`RecommendationReasons.tsx`). Finding reasons link to
 the finding's closure page.
+
+On the Learning page each card's button follows the item's `action`: `assess` opens the module quiz, `practice`
+with a mission opens the mission, anything else opens the module. The page also re-checks prerequisites against
+the learner's passed modules and never links to a locked module. With no evidence, the learner can take the
+diagnostic, start from the first open module, or pick any open module from the catalogue.
 
 ## Changed behaviour (T1.7)
 
