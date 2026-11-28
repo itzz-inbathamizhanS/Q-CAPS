@@ -72,9 +72,54 @@ function recommendedModules(rec: UserRecommendation, completed: string[]): Learn
   return out;
 }
 
+type PathMode = 'recommended' | 'own';
+const PATH_KEY = 'qcaps.learningPath';
+
+function savedPathMode(): PathMode {
+  try {
+    return localStorage.getItem(PATH_KEY) === 'own' ? 'own' : 'recommended';
+  } catch {
+    return 'recommended'; // storage blocked (private mode): fall back to the default without failing the page
+  }
+}
+
+/** The learner's choice between the recommended queue and picking modules themselves. Stored in this browser only. */
+const PathSwitch: React.FC<{ mode: PathMode; onChange: (m: PathMode) => void }> = ({ mode, onChange }) => (
+  <div className="learning-path-switch">
+    <div className="filter-tabs" role="radiogroup" aria-label="How do you want to learn?">
+      {([['recommended', 'Recommended for me'], ['own', 'My own path']] as const).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={mode === id}
+          className={`filter-tab${mode === id ? ' active' : ''}`}
+          onClick={() => onChange(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+    <span>
+      {mode === 'recommended'
+        ? 'Modules ordered by your diagnostic, quiz results and skill gaps.'
+        : 'Pick any open module from the catalogue. Your recommendations are still here when you switch back.'}
+    </span>
+  </div>
+);
+
 export const Learning: React.FC = () => {
   const { completedModules } = useCurriculumStore();
   const [state, setState] = useState<State>({ status: 'loading' });
+  const [mode, setModeState] = useState<PathMode>(savedPathMode);
+  const setMode = (m: PathMode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(PATH_KEY, m);
+    } catch {
+      /* storage blocked: the choice still applies for this visit */
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -101,16 +146,17 @@ export const Learning: React.FC = () => {
       <LearningHeader hasAssessmentEvidence={hasEvidence} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {state.status === 'loading' && <p role="status">Loading your recommendations…</p>}
-        {state.status === 'error' && (
+        <PathSwitch mode={mode} onChange={setMode} />
+        {mode === 'recommended' && state.status === 'loading' && <p role="status">Loading your recommendations…</p>}
+        {mode === 'recommended' && state.status === 'error' && (
           <Card variant="glass" padding="normal">
             <p role="alert" style={{ margin: 0 }}>
               Your recommendations could not be loaded ({state.message}). The catalogue below is still available.
             </p>
           </Card>
         )}
-        {state.status === 'ready' && !hasEvidence && <LearningEmptyState firstModuleId={firstOpenModule} />}
-        {state.status === 'ready' && hasEvidence && (
+        {mode === 'recommended' && state.status === 'ready' && !hasEvidence && <LearningEmptyState firstModuleId={firstOpenModule} />}
+        {mode === 'recommended' && state.status === 'ready' && hasEvidence && (
           <RecommendedLearning recommendedModules={recommended} topPriorityReason={state.rec.reason} topReasons={state.rec.reasons} />
         )}
 

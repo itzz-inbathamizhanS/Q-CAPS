@@ -76,6 +76,21 @@ describe('Learning', () => {
     expect(within(queue).getByRole('button', { name: /take module quiz/i })).toBeInTheDocument();
   });
 
+  it('lets the learner switch to their own path and remembers the choice', async () => {
+    localStorage.removeItem('qcaps.learningPath');
+    signIn(7);
+    server.use(http.get(apiUrl('/users/7/recommendation'), () => HttpResponse.json(gapRec)));
+    renderRoutes(routes, '/learning');
+
+    await screen.findByRole('heading', { name: /priority learning queue/i });
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'My own path' }));
+    expect(screen.getByRole('radio', { name: 'My own path' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('heading', { name: /priority learning queue/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /all learning modules/i })).toBeInTheDocument();
+    expect(localStorage.getItem('qcaps.learningPath')).toBe('own');
+    localStorage.removeItem('qcaps.learningPath');
+  });
+
   it('reports a failed request instead of showing no recommendations', async () => {
     signIn(7);
     server.use(http.get(apiUrl('/users/7/recommendation'), () => HttpResponse.json({ detail: 'boom' }, { status: 500 })));

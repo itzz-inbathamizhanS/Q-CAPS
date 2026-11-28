@@ -83,7 +83,7 @@ the finding's closure page.
 On the Learning page each card's button follows the item's `action`: `assess` opens the module quiz, `practice`
 with a mission opens the mission, anything else opens the module. The page also re-checks prerequisites against
 the learner's passed modules and never links to a locked module. With no evidence, the learner can take the
-diagnostic, start from the first open module, or pick any open module from the catalogue.
+diagnostic, start from the first open module, or pick any open module from the catalogue. A "Recommended for me / My own path" switch at the top of the page (remembered in the browser) hides the queue for learners who prefer to choose.
 
 ## Changed behaviour (T1.7)
 
