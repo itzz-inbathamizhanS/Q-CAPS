@@ -1,6 +1,6 @@
 # Q-CAPS Implementation Plan — Closing the Risk-to-Skill Chain
 
-> **For Claude Code (v2: adds the already-sound list, frontend Phase F and evaluation Phase 5).** This plan turns the research document
+> **Implementation plan (v2: adds the already-sound list, frontend Phase F and evaluation Phase 5).** This plan turns the research document
 > (`QCAPS_Full_Project_Research_Document.md`) into working code. Do **one task per session**,
 > in the order given in §4, and stop for review after each task.
 > The project instructions (security first, backend authoritative, no fabricated data, minimal changes)
@@ -164,7 +164,7 @@ scanner-driven condition would have no findings to work from. Solution, to be bu
   every condition. This is what lets the paper test the risk link directly.
 
 **The real bottleneck is content, not code.** T1.2 needs about 475 quiz items tagged and T1.3 needs
-expert review of the mapping. Claude Code can draft both, but people must review them
+expert review of the mapping. Tooling can draft both, but people must review them
 (T5.2 provides the review tool). Start recruiting reviewers early.
 
 ---
