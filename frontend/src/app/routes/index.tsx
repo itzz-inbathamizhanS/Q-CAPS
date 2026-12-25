@@ -36,6 +36,7 @@ const BadgesAndCerts = lazyNamed(() => import('@/pages/BadgesAndCerts'), 'Badges
 const MissionPlay = lazyNamed(() => import('@/pages/MissionPlay'), 'MissionPlay');
 const ScannerPage = lazyNamed(() => import('@/pages/ScannerPage'), 'ScannerPage');
 const Reassessment = lazyNamed(() => import('@/pages/Reassessment'), 'Reassessment');
+const CodeLab = lazyNamed(() => import('@/pages/CodeLab'), 'CodeLab');
 const ClosurePage = lazyNamed(() => import('@/pages/ClosurePage'), 'ClosurePage');
 
 export const router = createBrowserRouter([
@@ -74,6 +75,10 @@ export const router = createBrowserRouter([
           {
             path: 'curriculum',
             element: <CurriculumMap />,
+          },
+          {
+            path: 'code-lab',
+            element: <CodeLab />,
           },
           {
             path: 'learning/:moduleId',

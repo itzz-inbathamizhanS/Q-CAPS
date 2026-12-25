@@ -10,6 +10,7 @@ import {
   Settings2,
   ScrollText,
   Gauge,
+  SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -42,6 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/learning', label: 'My learning', icon: GraduationCap },
       { to: '/curriculum', label: 'Curriculum & missions', icon: Compass },
+      { to: '/code-lab', label: 'Code lab', icon: SquareTerminal },
     ],
   },
   {
