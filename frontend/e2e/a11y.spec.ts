@@ -38,7 +38,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 
   test(`signed-in pages (${theme})`, async ({ page }) => {
-    test.setTimeout(240_000); // ten pages with a full axe scan each
+    test.setTimeout(240_000); // eleven pages with a full axe scan each
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await signInAsDemoLearner(page);
     const pages: Array<[string, string]> = [
@@ -47,6 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
       ['learning', '/learning'],
       ['diagnostic', '/assessment'],
       ['curriculum', '/curriculum'],
+      ['code-lab', '/code-lab'],
       ['quiz', '/quiz/track_a_a1_computing_foundations'],
       ['mission', '/missions/mission_flat_network_breach'],
       ['scanner', '/scanner'],

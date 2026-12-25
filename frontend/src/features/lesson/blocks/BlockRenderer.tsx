@@ -8,6 +8,8 @@ import type {
   TextBlockData,
   VideoBlockData,
 } from '../lessonTypes';
+import { RunnableCode } from '@/features/code/RunnableCode';
+import { isPython } from '@/features/code/browserSupport';
 import { CheckpointBlock } from './CheckpointBlock';
 import { VisualBlock } from './VisualBlock';
 
@@ -96,7 +98,11 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block, sectionId, 
     case 'visual':
       return <VisualBlock block={block} preview={preview} />;
     case 'code':
-      return <CodeBlock block={block} />;
+      return isPython(block.language) ? (
+        <RunnableCode code={block.code} language={block.language} caption={block.caption} />
+      ) : (
+        <CodeBlock block={block} />
+      );
     case 'callout':
       return <CalloutBlock block={block} />;
     case 'checkpoint':
