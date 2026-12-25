@@ -32,6 +32,7 @@ Q-CAPS teaches those skills, measures them on the server, and lets learners obse
 | Practice | 38 scenario labs and 11 decision missions, shown inside the lesson section they belong to |
 | Gamification | XP, 90 badges, 5 certificates, leaderboard (all computed by the server) |
 | Scanner | DNS, WHOIS, TLS, certificate, headers, TLS 1.3 key-exchange probe; SSRF-protected; ownership-gated active checks |
+| Code runner | Runs the Python lesson examples, and a free-form code lab, in the browser with Pyodide |
 | Stack | React, TypeScript, Vite, Zustand · FastAPI, SQLAlchemy, SQLite · Flask scanner |
 
 Track A Foundations (8 modules) · Track B Intermediate (11) · Track C Advanced (11) · Track D Enterprise (6).
@@ -40,7 +41,7 @@ Track A Foundations (8 modules) · Track B Intermediate (11) · Track C Advanced
 
 - **[Full project overview](docs/PROJECT_OVERVIEW.md)**: everything about the project in one place
 - [System understanding](docs/architecture/SYSTEM_UNDERSTANDING.md): how it actually works, findings, open items
-- [Scanner](docs/architecture/SCANNER.md) · [Frontend structure](docs/architecture/FRONTEND_STRUCTURE.md)
+- [Scanner](docs/architecture/SCANNER.md) · [Code runner](docs/architecture/CODE_RUNNER.md) · [Frontend structure](docs/architecture/FRONTEND_STRUCTURE.md)
 - [Book to course map](docs/content-authoring/BOOK_COURSE_MAP.md): sources and lesson status per module
 
 Simulated content is always labelled `SIMULATION` or `DEMO DATA`. There has been no user study yet, so no learning-outcome
